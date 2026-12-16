@@ -42,3 +42,9 @@ venv/
 
 # --- Office lock files ---
 ~$*
+
+# Build artifacts
+*.egg-info/
+build/
+dist/
+.pytest_cache/
