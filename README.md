@@ -16,6 +16,11 @@ Planned sources: NHANES, BRFSS / SMART BRFSS, CDC PLACES, CDC/ATSDR SVI, USDA Fo
 - `ckm_public_data.brfss`: BRFSS annual files 2021-2025: download, chunked loading of selected columns, and harmonization of variables whose names change across years (race, insurance), with a coverage table. High blood pressure is asked only in odd years; the social-determinants items start in 2022.
 - `ckm_public_data.places`: CDC PLACES releases 2020-2025 at county, tract, ZCTA and place level via the data.cdc.gov API: paged download, optional cache, long or wide format. Kidney disease (KIDNEY) is in the 2023 release and earlier only.
 
+- `ckm_public_data.svi`: CDC/ATSDR Social Vulnerability Index, national files for 2020 and 2022 (county, tract; ZCTA 2022 only). -999 set to missing; readable names for the overall and four theme percentile rankings.
+- `ckm_public_data.food_access`: USDA ERS Food Access Research Atlas. SRAM (2025 data, 2020 tracts, SNAP-authorized stores, straight-line and driving distance) and LRAM (2019 data, 2010 tracts, large grocers).
+- `ckm_public_data.acs`: ACS 5-year estimates from the Census Data API (latest 2024), for state, county, tract and ZCTA, with margins of error and whole tables for post-stratification. Needs a free key in `CENSUS_API_KEY`.
+- `ckm_public_data.geo`: links Connecticut tracts between 2020 county codes and the 2022 planning-region codes.
+
 ```
 pip install -e ".[test]"
 python -m ckm_public_data.nhanes.download --cycles 2021-2023   # set CKM_DATA_DIR to choose the cache folder
