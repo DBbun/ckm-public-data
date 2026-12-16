@@ -1,0 +1,44 @@
+# --- Never commit data (public downloads are re-fetched by code; MIMIC never leaves the local machine) ---
+data/
+raw/
+*.csv
+*.tsv
+*.parquet
+*.feather
+*.xpt
+*.XPT
+*.sas7bdat
+*.dta
+*.sav
+*.rds
+*.RData
+*.h5
+*.zip
+*.gz
+*.7z
+*mimic*/
+*MIMIC*/
+*mimic*.*
+*MIMIC*.*
+*physionet*
+
+
+# --- Secrets ---
+.env
+.env.*
+*.key
+*.pem
+*secret*
+*token*
+credentials*.json
+
+# --- Python / tools ---
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+.claude/settings.local.json
+
+# --- Office lock files ---
+~$*
