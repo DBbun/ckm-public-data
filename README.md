@@ -13,6 +13,9 @@ Planned sources: NHANES, BRFSS / SMART BRFSS, CDC PLACES, CDC/ATSDR SVI, USDA Fo
 - `ckm_public_data.nhanes.load`: merges one cycle into one row per participant.
 - `ckm_public_data.nhanes.derive`: derived CKM variables: kidney (eGFR, ACR, KDIGO G and A categories, bridged ACR for 2021-2023), diabetes, hypertension, obesity, CVD, smoking, liver (CAP, stiffness, Fatty Liver Index), food security, and subgroups.
 
+- `ckm_public_data.brfss`: BRFSS annual files 2021-2025: download, chunked loading of selected columns, and harmonization of variables whose names change across years (race, insurance), with a coverage table. High blood pressure is asked only in odd years; the social-determinants items start in 2022.
+- `ckm_public_data.places`: CDC PLACES releases 2020-2025 at county, tract, ZCTA and place level via the data.cdc.gov API: paged download, optional cache, long or wide format. Kidney disease (KIDNEY) is in the 2023 release and earlier only.
+
 ```
 pip install -e ".[test]"
 python -m ckm_public_data.nhanes.download --cycles 2021-2023   # set CKM_DATA_DIR to choose the cache folder
