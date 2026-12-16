@@ -4,6 +4,23 @@ Shared Python code used by DBbun LLC's three NIMHD SCHARE entries (Data Integrat
 
 Planned sources: NHANES, BRFSS / SMART BRFSS, CDC PLACES, CDC/ATSDR SVI, USDA Food Access Research Atlas, Census ACS, EPA air quality (AQS, FAQSD), USRDS public tables, and the dates each state expanded Medicaid.
 
+## What is here
+- `ckm_public_data.egfr`: race-free CKD-EPI 2021 eGFR.
+- `ckm_public_data.survey`: design-based NHANES estimates (Taylor linearization, domain degrees of freedom, Rao-Wu bootstrap, NCHS reliability rules).
+- `ckm_public_data.loinc`: LOINC codes and unit conversions for eGFR, creatinine and urine ACR.
+- `ckm_public_data.nhanes.files`: file names and availability for 2013-2014, 2015-2016, 2017-March 2020 and 2021-2023.
+- `ckm_public_data.nhanes.download`: downloads XPT files to a local cache, with a SHA-256 manifest.
+- `ckm_public_data.nhanes.load`: merges one cycle into one row per participant.
+- `ckm_public_data.nhanes.derive`: derived CKM variables: kidney (eGFR, ACR, KDIGO G and A categories, bridged ACR for 2021-2023), diabetes, hypertension, obesity, CVD, smoking, liver (CAP, stiffness, Fatty Liver Index), food security, and subgroups.
+
+```
+pip install -e ".[test]"
+python -m ckm_public_data.nhanes.download --cycles 2021-2023   # set CKM_DATA_DIR to choose the cache folder
+python -m pytest -q
+```
+
+Provenance: `egfr`, `survey`, the LOINC table, the download script, the loading code and the core derivations were ported from DBbun/kidneyx-nhanes (commit e57f484bf414), which is the code behind a pre-registered analysis (OSF, doi:10.17605/OSF.IO/EFVJW). That repository is left unchanged. Each module's docstring says what changed in the port.
+
 ## Rules
 - This repository holds code only. **No data files are committed.** Loaders download public data into a local cache that git ignores.
 - No credentialed or controlled-access data (MIMIC/PhysioNet, All of Us, N3C, dbGaP). Code for those lives in the private challenge repositories and runs locally only.
