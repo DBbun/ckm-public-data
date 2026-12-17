@@ -40,3 +40,7 @@ Provenance: `egfr`, `survey`, the LOINC table, the download script, the loading 
 Private for now. It is planned to become public, for reuse by other researchers, around the Phase I submission (Jan 22, 2027) or at the start of Phase II.
 
 DBbun LLC, Cambridge, MA, https://dbbun.com
+
+## License
+
+Code: MIT License (see LICENSE). Source data are not redistributed by this package; each dataset keeps its own terms of use.

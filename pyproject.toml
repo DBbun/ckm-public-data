@@ -3,6 +3,8 @@ name = "ckm-public-data"
 version = "0.0.1"
 description = "Loaders and harmonization for public cardiovascular-kidney-metabolic (CKM) data"
 requires-python = ">=3.11"
+license = {file = "LICENSE"}
+authors = [{name = "DBbun LLC"}]
 dependencies = ["numpy", "pandas", "scipy", "requests", "openpyxl"]
 
 [project.optional-dependencies]
