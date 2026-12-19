@@ -2,7 +2,7 @@
 
 Python code, built by DBbun LLC, that loads and harmonizes **public** data for cardiovascular-kidney-metabolic (CKM) disease research.
 
-Sources: NHANES, BRFSS, CDC PLACES, CDC/ATSDR SVI, USDA Food Access Research Atlas, Census ACS, EPA air quality (FAQSD) and USRDS public tables. Planned: SMART BRFSS, EPA AQS monitor data, and the dates each state expanded Medicaid.
+Sources: NHANES, BRFSS, CDC PLACES, CDC/ATSDR SVI, USDA Food Access Research Atlas, Census ACS, EPA air quality (FAQSD), USRDS public tables, HRSA primary care shortage areas and Census SAHIE uninsured rates. Planned: SMART BRFSS, EPA AQS monitor data, and the dates each state expanded Medicaid.
 
 ## What is here
 - `ckm_public_data.egfr`: race-free CKD-EPI 2021 eGFR.
@@ -21,6 +21,8 @@ Sources: NHANES, BRFSS, CDC PLACES, CDC/ATSDR SVI, USDA Food Access Research Atl
 - `ckm_public_data.acs`: ACS 5-year estimates from the Census Data API (latest 2024), for state, county, tract and ZCTA, with margins of error and whole tables for post-stratification. Needs a free key in `CENSUS_API_KEY`.
 - `ckm_public_data.epa_air`: EPA downscaler (FAQSD) daily PM2.5 and ozone at tract centroids, 2002-2022 (2020 tracts from 2020; 2010-tract versions also available), streamed and reduced to annual or seasonal tract values: mean, maximum, days above the daily standard, ozone 4th-highest daily maximum.
 - `ckm_public_data.usrds`: USRDS Annual Data Report reference tables (2025 ADR, 2003-2023): kidney failure incidence and prevalence by state, counts and adjusted rates per million, all causes, diabetes, other causes. USRDS publishes no public county data.
+- `ckm_public_data.hrsa`: HRSA primary care Health Professional Shortage Areas (current designations, dated snapshot with a SHA-256 manifest): geographic and population-group designations, scores, and county and tract summaries. Designations describe where a shortage was declared, not measured access.
+- `ckm_public_data.sahie`: Census Small Area Health Insurance Estimates (2008-2024; latest file 2024, released August 2026): percent uninsured by county and state, age and income (including adults at or below 138% of poverty), with 90% margins of error. Model-based estimates.
 - `ckm_public_data.geo`: links Connecticut tracts between 2020 county codes and the 2022 planning-region codes.
 
 Install:
