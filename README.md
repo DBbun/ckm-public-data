@@ -2,7 +2,7 @@
 
 Python code, built by DBbun LLC, that loads and harmonizes **public** data for cardiovascular-kidney-metabolic (CKM) disease research.
 
-Sources: NHANES, BRFSS, CDC PLACES, CDC/ATSDR SVI, USDA Food Access Research Atlas, Census ACS, EPA air quality (FAQSD), USRDS public tables, HRSA primary care shortage areas and Census SAHIE uninsured rates. Planned: SMART BRFSS, EPA AQS monitor data, and the dates each state expanded Medicaid.
+Sources: NHANES, BRFSS, CDC PLACES, CDC/ATSDR SVI, USDA Food Access Research Atlas, Census ACS, EPA air quality (FAQSD), USRDS public tables, HRSA primary care shortage areas, Census SAHIE uninsured rates and state Medicaid expansion dates. Planned: SMART BRFSS and EPA AQS monitor data.
 
 ## What is here
 - `ckm_public_data.egfr`: race-free CKD-EPI 2021 eGFR.
@@ -23,6 +23,7 @@ Sources: NHANES, BRFSS, CDC PLACES, CDC/ATSDR SVI, USDA Food Access Research Atl
 - `ckm_public_data.usrds`: USRDS Annual Data Report reference tables (2025 ADR, 2003-2023): kidney failure incidence and prevalence by state, counts and adjusted rates per million, all causes, diabetes, other causes. USRDS publishes no public county data.
 - `ckm_public_data.hrsa`: HRSA primary care Health Professional Shortage Areas (current designations, dated snapshot with a SHA-256 manifest): geographic and population-group designations, scores, and county and tract summaries. Designations describe where a shortage was declared, not measured access.
 - `ckm_public_data.sahie`: Census Small Area Health Insurance Estimates (2008-2024; latest file 2024, released August 2026): percent uninsured by county and state, age and income (including adults at or below 138% of poverty), with 90% margins of error. Model-based estimates.
+- `ckm_public_data.medicaid`: ACA Medicaid expansion status and implementation date for the 50 states and DC (KFF, decisions as of November 2026, kept as a dated table), with cohort years and a state-year panel for staggered-adoption designs. A newer list can be loaded from CSV.
 - `ckm_public_data.geo`: links Connecticut tracts between 2020 county codes and the 2022 planning-region codes.
 
 Install:
