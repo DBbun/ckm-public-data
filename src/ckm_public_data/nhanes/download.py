@@ -13,6 +13,7 @@ Usage:
 
 Ported from DBbun/kidneyx-nhanes (tools/download_nhanes.py, commit e57f484bf414) on 2026-12-16. Changes: component and
 cycle lists come from nhanes.files and can be chosen on the command line; the cache directory is configurable.
+The manifest is merged across runs (2026-12-19): a run for some cycles or components no longer drops other rows.
 
 AI disclosure: written by Claude Code (Anthropic), models claude-sonnet-5-5 (original) and claude-opus-5-5 (port).
 """
@@ -89,11 +90,31 @@ def download(raw_dir=None, components=files.CKM_COMPONENTS, cycles=files.ALL_CYC
             bad.append(f"{cycle}/{name}: not an XPT file (size {dest.stat().st_size})")
             continue
         rows.append((cycle, comp, name, dest.stat().st_size, sha256(dest), url))
-    with open(raw / "MANIFEST.tsv", "w", encoding="utf-8") as f:
-        f.write("cycle\tcomponent\tfile\tbytes\tsha256\turl\n")
-        for r in rows:
-            f.write("\t".join(str(x) for x in r) + "\n")
+    write_manifest(raw, rows)
     return rows, bad
+
+
+MANIFEST_HEADER = ("cycle", "component", "file", "bytes", "sha256", "url")
+
+
+def write_manifest(raw, rows):
+    """Merge rows into raw/MANIFEST.tsv: rows for files in this run replace earlier rows for the same cycle and file;
+    rows for other files (an earlier run with other cycles or components) are kept. Sorted by cycle and file."""
+    path = Path(raw) / "MANIFEST.tsv"
+    merged = {}
+    if path.exists():
+        lines = path.read_text(encoding="utf-8").splitlines()
+        if lines and tuple(lines[0].split("\t")) == MANIFEST_HEADER:
+            for line in lines[1:]:
+                parts = line.split("\t")
+                if len(parts) == len(MANIFEST_HEADER):
+                    merged[(parts[0], parts[2])] = parts
+    for r in rows:
+        merged[(r[0], r[2])] = [str(x) for x in r]
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\t".join(MANIFEST_HEADER) + "\n")
+        for k in sorted(merged):
+            f.write("\t".join(merged[k]) + "\n")
 
 
 def main(argv=None):
