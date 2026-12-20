@@ -9,6 +9,7 @@ dependencies = ["numpy", "pandas", "scipy", "requests", "openpyxl"]
 
 [project.optional-dependencies]
 test = ["pytest"]
+croissant = ["mlcroissant"]
 
 [build-system]
 requires = ["setuptools>=68"]
