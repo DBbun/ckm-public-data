@@ -22,7 +22,8 @@ Status rule (the same for every dimension; published with the thresholds)
   - Not ready: otherwise, or any failure of a strict item (a leakage test, a checksum mismatch).
   - Not assessed: no assessable items.
   Known limits (known_limits={item: reason}) are listed in the scorecard; they turn a failure into a caveat, never
-  into a pass.
+  into a pass. One addition for Interoperability: a SCHARE Core CDE mapping marked partial passes its item, but makes a
+  dimension that would otherwise be Ready "Ready with caveats".
 
 Croissant fields: the required dataset properties are those in the "Required" table of the Croissant 1.0 specification
 (docs.mlcommons.org/croissant/docs/croissant-spec.html, read 2026-12-20), plus distribution, which the specification
@@ -31,6 +32,11 @@ project requires of itself, and can be changed.
 Code checks: LOINC codes are checked for format and their mod-10 (Luhn) check digit, SNOMED CT identifiers for length
 and their Verhoeff check digit, ICD-10-CM codes and FIPS values for format only. PhenX and NIH CDE Repository
 identifiers are checked for presence only. None of these checks looks a code up in its code system.
+SCHARE Core Common Data Elements: a dictionary row can also name the SCHARE/PhenX Core CDE(s) it maps to (column ccde,
+NIH CDE Repository tinyIds), the permissible value(s) it corresponds to with their NCI Thesaurus codes (ccde_value,
+e.g. "Diabetes (Type II) [C26747]"), whether the mapping is exact or partial (ccde_match) and how it differs
+(ccde_note). tinyIds are checked against SCHARE_CCDES, the 28 elements listed under steward NIMHD (read 2026-12-21);
+NCI Thesaurus codes are checked for format only.
 
 AI disclosure: written by Claude Code (Anthropic), model claude-opus-5-5, 2026-12-20.
 """
@@ -72,7 +78,34 @@ DIMENSION_LABELS = {"completeness": "Completeness", "quality": "Quality", "inter
                     "reproducibility": "Reproducibility", "fitness_for_purpose": "Fitness for purpose"}
 
 DICTIONARY_COLUMNS = ["variable", "label", "definition", "unit", "type", "min", "max", "allowed", "code_system", "code",
-                      "cde", "role", "derived_from"]
+                      "cde", "role", "derived_from", "ccde", "ccde_value", "ccde_match", "ccde_note"]
+CCDE_MATCHES = {"", "exact", "partial"}
+
+# SCHARE/PhenX Core Common Data Elements: NIH CDE Repository (cde.nlm.nih.gov), search "ScHARe", steward NIMHD,
+# 28 elements, all "Qualified", read 2026-12-21. Keys are repository tinyIds (deView?tinyId=...).
+SCHARE_CCDE_SOURCE = "NIH CDE Repository, SCHARE/PhenX Core CDEs (steward NIMHD, 28 elements), read 2026-12-21"
+SCHARE_CCDES = {
+    "PDjBiGXjO": "Age", "GNVoEdFQR0": "Age Units", "rGEh0ckdmr": "Sex at Birth",
+    "LakF0YkywC": "Race/Ethnicity Self-Identification", "_N_myh18QM": "Annual Household Income Range",
+    "lZGFdiacDE": "Household Member Size", "E8BIucWzGm": "Education", "RME88_Wg_hV": "Employment Status",
+    "IgHZ_AAb1KD": "Employment Status - Specify", "C6SezX_mKG": "Marital Status", "e4Dng_5sU66": "Health Insurance",
+    "SJJj11APDaz": "Usual Place of Care", "3Uu0O02eiJe": "Self-Reported Health", "0md12WGtZXE": "Disabilities",
+    "ieG5_WJXb9": "English Proficiency", "0qP44x2oX": "Birthplace - US",
+    "_qZuIkipzA": "Birthplace - Country Outside US", "eT7V_ETn_6": "Postal Zip Code",
+    "imJYgqzrA4B": "Economic Stability – Social Needs",
+    "tgsrkHoM1Zv": "Economic Stability – Social Needs - Specify Other",
+    "hbgYw7HPpXW": "Health Conditions - Disease Disorders",
+    "34PoOaDoTP8": "Health Conditions - Disease Disorders - Specify Other",
+    "mJEKBtpuQDH": "Health Conditions - Medication or Other Treatments",
+    "1K_P0m4U0U_": "Health Conditions - Medication or Other Treatments - Specify Other",
+    "fUVW2vFkLJD": "Health Disparity Outcomes (Project Level)",
+    "KsdDdpJAeN4": "Minority Health and Health Disparities Research - Research Area (Project Level)",
+    "pJK7wEubIsN": "NIMHD Minority Health and Health Disparities Research Framework - Domains of Influence "
+                   "(Project Level)",
+    "tBwqVw7eYym": "NIMHD Minority Health and Health Disparities Research Framework - Levels of Influence "
+                   "(Project Level)",
+}
+_NCIT_VALUE = re.compile(r"^.+\[\s*C\d+(\s*:\s*C\d+)*\s*\]$")
 ROLES = {"feature", "outcome", "subgroup", "id", "weight", "design", "geography", "other"}
 
 CROISSANT_CONFORMS = "http://mlcommons.org/croissant/1.0"
@@ -173,8 +206,13 @@ def load_dictionary(dictionary):
     for c in DICTIONARY_COLUMNS:
         if c not in dd:
             dd[c] = ""
-    for c in ["label", "definition", "unit", "type", "allowed", "code_system", "code", "role", "derived_from"]:
+    for c in ["label", "definition", "unit", "type", "allowed", "code_system", "code", "role", "derived_from", "ccde",
+              "ccde_value", "ccde_match", "ccde_note"]:
         dd[c] = dd[c].fillna("").astype(str).str.strip()
+    dd["ccde_match"] = dd["ccde_match"].str.lower()
+    bad = sorted(set(dd["ccde_match"]) - CCDE_MATCHES)
+    if bad:
+        raise ValueError(f"unknown ccde_match value(s): {bad}; allowed: exact, partial or blank")
     for c in ["min", "max"]:
         dd[c] = pd.to_numeric(dd[c].replace("", np.nan), errors="coerce")
     dd["cde"] = dd["cde"].map(lambda v: str(v).strip().lower() in {"true", "1", "yes", "y"} if v is not None else False)
@@ -404,34 +442,83 @@ def check_code(code_system, code):
         return bool(_ICD10CM.match(code)), "ICD-10-CM format"
     if cs == "FIPS":
         return code.lower() in _FIPS, "FIPS level named (values checked on the table)"
-    if cs in {"PHENX", "NIH CDE", "SCHARE CDE", "CDE"}:
+    if cs == "SCHARE CDE":
+        return code in SCHARE_CCDES, "listed among the SCHARE Core CDEs"
+    if cs in {"PHENX", "NIH CDE", "CDE"}:
         return True, "identifier present (not looked up)"
     return False, f"unrecognized code system {code_system!r}"
 
 
+def check_ccde(ccde, ccde_value=""):
+    """(ok, detail) for a SCHARE Core CDE mapping: every tinyId in ccde (';'-separated) must be one of SCHARE_CCDES,
+    and every value in ccde_value (';'-separated) must end in bracketed NCI Thesaurus code(s), e.g. 'Obesity [C3283]'."""
+    ids = [s.strip() for s in str(ccde).split(";") if s.strip()]
+    if not ids:
+        return False, "no SCHARE CCDE"
+    unknown = [i for i in ids if i not in SCHARE_CCDES]
+    if unknown:
+        return False, f"not a SCHARE Core CDE tinyId: {', '.join(unknown)}"
+    values = [s.strip() for s in str(ccde_value).split(";") if s.strip()]
+    badv = [v for v in values if not _NCIT_VALUE.match(v)]
+    if badv:
+        return False, f"value without an NCI Thesaurus code in brackets: {', '.join(badv)}"
+    names = "; ".join(SCHARE_CCDES[i] for i in ids)
+    return True, f"SCHARE CCDE {names}" + (f" = {'; '.join(values)}" if values else "")
+
+
 def interoperability(dictionary, table=None, known_limits=None, thresholds=None):
-    """Share of common data elements (dictionary column cde = true) mapped to a recognized standard code that passes
-    its format check. With a table, FIPS-coded variables also have their values checked against the FIPS pattern."""
+    """Share of common data elements (dictionary column cde = true) mapped to a recognized standard: a code that passes
+    its format check (code_system, code), a SCHARE Core CDE (ccde), or both. A mapping that is given but fails its check
+    counts as not mapped. With a table, FIPS-coded variables also have their values checked against the FIPS pattern.
+    The summary reports how many variables map to SCHARE Core CDEs and how many of those mappings are partial; a
+    dimension that would be Ready but has partial SCHARE CCDE mappings is Ready with caveats."""
     th = (thresholds or THRESHOLDS)["interoperability"]
     dd = load_dictionary(dictionary)
     cdes = dd[dd["cde"]]
     if cdes.empty:
         return not_assessed("interoperability", "no variable is marked as a common data element (cde = true)")
     items = []
+    n_std = n_ccde = n_exact = n_partial = 0
     for r in cdes.itertuples():
-        ok, how = check_code(r.code_system, r.code)
-        detail = how
-        if ok and r.code_system.strip().upper() == "FIPS" and table is not None and r.variable in table:
-            vals = table[r.variable].dropna().astype(str)
-            bad = ~vals.str.fullmatch(_FIPS[r.code.strip().lower()])
-            if bad.any():
-                ok, detail = False, f"{int(bad.sum())} values do not match the FIPS {r.code} pattern"
-        items.append(_item(r.variable, ok, f"{r.code_system} {r.code}".strip(), detail))
+        std_ok = ccde_ok = None
+        parts, value = [], []
+        if r.code_system or r.code:
+            std_ok, how = check_code(r.code_system, r.code)
+            if std_ok and r.code_system.strip().upper() == "FIPS" and table is not None and r.variable in table:
+                vals = table[r.variable].dropna().astype(str)
+                bad = ~vals.str.fullmatch(_FIPS[r.code.strip().lower()])
+                if bad.any():
+                    std_ok, how = False, f"{int(bad.sum())} values do not match the FIPS {r.code} pattern"
+            parts.append(how)
+            value.append(f"{r.code_system} {r.code}".strip())
+            n_std += bool(std_ok)
+        if r.ccde:
+            ccde_ok, how = check_ccde(r.ccde, r.ccde_value)
+            if ccde_ok and r.ccde_match:
+                how += f" ({r.ccde_match}{': ' + r.ccde_note if r.ccde_note else ''})"
+            parts.append(how)
+            value.append(f"SCHARE CCDE {r.ccde}")
+            if ccde_ok:
+                n_ccde += 1
+                n_exact += r.ccde_match == "exact"
+                n_partial += r.ccde_match == "partial"
+        if std_ok is None and ccde_ok is None:
+            ok, parts = False, ["no code and no SCHARE CCDE"]
+        else:
+            ok = std_ok is not False and ccde_ok is not False
+        items.append(_item(r.variable, ok, "; ".join(value), "; ".join(parts), ccde_match=r.ccde_match or None))
     share = sum(i["ok"] for i in items) / len(items)
     for i in items:
         if share < th["min_mapped_share"] and not i["ok"]:
             i["detail"] = (i["detail"] + "; not mapped").strip("; ")
-    return _dimension("interoperability", items, known_limits, {"cdes": len(items), "mapped_share": share})
+    summary = {"cdes": len(items), "mapped_share": share, "standard_codes": n_std, "schare_ccdes": n_ccde,
+               "schare_ccde_exact": n_exact, "schare_ccde_partial": n_partial, "schare_ccde_source": SCHARE_CCDE_SOURCE}
+    d = _dimension("interoperability", items, known_limits, summary)
+    if d["status"] == READY and n_partial:
+        d["status"] = CAVEATS      # a partial mapping is usable but not equivalent: say so in the status
+        d["note"] = (f"every common data element is mapped; {n_partial} of {n_ccde} SCHARE Core CDE mappings are "
+                     "partial (the item details say how each differs)")
+    return d
 
 
 # --------------------------------------------------------------------------------------------------- representation

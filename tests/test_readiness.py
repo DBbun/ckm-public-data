@@ -121,6 +121,35 @@ class TestInteropRepresentation(unittest.TestCase):
         self.assertEqual(d["summary"]["mapped_share"], 0.0)
         self.assertEqual(d["status"], R.NOT_READY)
 
+    def test_schare_ccde(self):
+        self.assertTrue(R.check_ccde("rGEh0ckdmr", "Female [C16576]; Male [C20197]")[0])
+        self.assertTrue(R.check_ccde("hbgYw7HPpXW", "High cholesterol [C369 : C25227]")[0])
+        self.assertFalse(R.check_ccde("notAnId", "")[0])
+        self.assertFalse(R.check_ccde("rGEh0ckdmr", "Female")[0])          # value without its NCI code
+        self.assertFalse(R.check_ccde("", "")[0])
+        self.assertTrue(R.check_code("SCHARE CDE", "LakF0YkywC")[0])
+        self.assertFalse(R.check_code("SCHARE CDE", "LakF0Ykyw")[0])
+        self.assertEqual(len(R.SCHARE_CCDES), 28)
+
+        dd = _dictionary()
+        dd.loc[dd["variable"] == "sex", ["cde", "ccde", "ccde_value", "ccde_match"]] = \
+            [True, "rGEh0ckdmr", "Female [C16576]; Male [C20197]", "exact"]
+        d = R.interoperability(dd, _table())
+        self.assertEqual(d["status"], R.READY)
+        self.assertEqual((d["summary"]["schare_ccdes"], d["summary"]["schare_ccde_exact"]), (1, 1))
+
+        dd.loc[dd["variable"] == "sex", ["ccde_match", "ccde_note"]] = ["partial", "sex, not sex at birth"]
+        d = R.interoperability(dd, _table())
+        self.assertEqual(d["status"], R.CAVEATS)                            # partial mapping: a caveat, not a pass
+        self.assertIn("sex, not sex at birth", {i["item"]: i for i in d["items"]}["sex"]["detail"])
+
+        dd.loc[dd["variable"] == "egfr", ["ccde"]] = ["notAnId"]           # standard code passes, CCDE id does not
+        d = R.interoperability(dd, _table())
+        self.assertFalse({i["item"]: i for i in d["items"]}["egfr"]["ok"])
+
+        with self.assertRaises(ValueError):
+            R.load_dictionary(dd.assign(ccde_match="close"))
+
     def test_not_assessed_without_cdes(self):
         dd = _dictionary().assign(cde=False)
         self.assertEqual(R.interoperability(dd)["status"], R.NOT_ASSESSED)
