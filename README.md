@@ -26,6 +26,7 @@ Sources: NHANES, BRFSS, CDC PLACES, CDC/ATSDR SVI, USDA Food Access Research Atl
 - `ckm_public_data.medicaid`: ACA Medicaid expansion status and implementation date for the 50 states and DC (KFF, decisions as of November 2026, kept as a dated table), with cohort years and a state-year panel for staggered-adoption designs. A newer list can be loaded from CSV.
 - `ckm_public_data.geo`: links Connecticut tracts between 2020 county codes and the 2022 planning-region codes.
 - `ckm_public_data.readiness`: AI-readiness scorecard for any table with a data dictionary: a status for each of ten dimensions (completeness, quality, interoperability, representation, bias, feature usability, metadata, provenance, reproducibility, fitness for purpose), by subgroup where it applies, with thresholds fixed in advance and hashed into every scorecard. Writes JSON and a one-page summary. A dimension whose inputs are not given is reported as Not assessed, never as Ready. Optional: `pip install mlcroissant` to run the Croissant validator.
+- `ckm_public_data.croissant`: builds a Croissant 1.0 record with Responsible AI fields from the same data dictionary the readiness module scores. Values that are not known yet are left out, not filled in.
 
 Install:
 

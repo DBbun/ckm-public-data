@@ -14,9 +14,11 @@ CT = "09"
 
 
 def ct_tract_crosswalk(geoids_2020, geoids_2022):
-    """Link Connecticut tract GEOIDs between 2020 county-based and 2022 planning-region-based codes."""
-    old = pd.Series(sorted({g for g in geoids_2020 if str(g).startswith(CT)}), dtype=str)
-    new = pd.Series(sorted({g for g in geoids_2022 if str(g).startswith(CT)}), dtype=str)
+    """Link Connecticut tract GEOIDs between 2020 county-based and 2022 planning-region-based codes. Water-only tracts
+    (codes 99xxxx, no residents) are left out: their codes repeat across counties, so they cannot be linked by code."""
+    def land(geoids):
+        return pd.Series(sorted({g for g in geoids if str(g).startswith(CT) and str(g)[5:7] != "99"}), dtype=str)
+    old, new = land(geoids_2020), land(geoids_2022)
     a = pd.DataFrame({"geoid_2020": old, "tract": old.str[5:]})
     b = pd.DataFrame({"geoid_2022": new, "tract": new.str[5:]})
     if a["tract"].duplicated().any() or b["tract"].duplicated().any():

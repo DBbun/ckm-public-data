@@ -44,6 +44,7 @@ import datetime as _dt
 import hashlib
 import json
 import re
+from importlib.metadata import version as _pkg_version
 
 import numpy as np
 import pandas as pd
@@ -747,7 +748,7 @@ def metadata(croissant, rai_fields=None, run_validator=True, known_limits=None, 
         else:
             try:
                 mlcroissant.Dataset(jsonld=croissant)
-                items.append(_item("mlcroissant validator", True, None, f"mlcroissant {mlcroissant.__version__}"))
+                items.append(_item("mlcroissant validator", True, None, f"mlcroissant {_pkg_version('mlcroissant')}"))
             except Exception as e:  # the validator raises its own error types
                 items.append(_item("mlcroissant validator", False, None, str(e)[:300]))
     filled = [i for i in items if i["ok"] is not None]

@@ -177,6 +177,12 @@ class TestAcs(unittest.TestCase):
 
 
 class TestGeo(unittest.TestCase):
+    def test_ct_crosswalk_skips_water_tracts(self):
+        old = ["09001010101", "09001990000", "09009990000"]                # 9900.00 repeats across counties
+        new = ["09190010101", "09120990000", "09170990000"]
+        x = geo.ct_tract_crosswalk(old, new)
+        self.assertEqual(x.values.tolist(), [["09001010101", "09190010101"]])
+
     def test_ct_crosswalk(self):
         old = ["09001010101", "09003500100", "25017310100"]
         new = ["09190010101", "09110500100", "25017310100"]
