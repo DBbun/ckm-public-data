@@ -21,12 +21,18 @@ used fasting values, so pass fasting TG (TRIGLY: LBXTR, or LBXTLG in 2021-2023) 
 Food security: USDA adult food security category (FSDAD, 1 full, 2 marginal, 3 low, 4 very low; codes checked in the
 2021-2023 codebook on 2026-12-16); food_insecure = low or very low.
 
+Depressive symptoms: PHQ-9 total (DPQ010-DPQ090, each 0-3; Kroenke K et al., J Gen Intern Med 2001; PMID 11556941),
+given only when all nine items were answered, and depressive_symptoms = total of 10 or more (Levis B et al., BMJ 2019;
+PMID 30967483). When items are missing, the yes/no value is still set if the answered items already settle it. This is a
+screening questionnaire about the past two weeks, not a diagnosis. Answers to single items are not derived.
+
 Ported from DBbun/kidneyx-nhanes (kidneyx/cohort.py: recoding helpers, mean_bp, acr_bridged, derive; commit
 e57f484bf414) on 2026-12-16. Changes: the KidneyX eligibility rules and outcome (unrecognized kidney abnormality,
 at-risk flow table) were left in that repository; weights now come from nhanes.files; KDIGO categories, liver, FLI and
 food-security variables were added; optional components are derived only when their columns are present.
 
-AI disclosure: written by Claude Code (Anthropic), models claude-sonnet-5-5 (original) and claude-opus-5-5 (port).
+AI disclosure: written by Claude Code (Anthropic), models claude-sonnet-5-5 (original) and claude-opus-5-5 (port);
+PHQ-9 added with claude-opus-5-6.
 """
 import operator
 from functools import reduce
@@ -42,6 +48,8 @@ RACE = {1: "Mexican American", 2: "Other Hispanic", 3: "NH White", 4: "NH Black"
 # CDC bridging equation for urine albumin (mg/L), 2021-2023 LC-MS/MS -> earlier immunoassay (backward equation)
 BRIDGE_INTERCEPT, BRIDGE_SLOPE = -1.643, 1.189
 FOOD_SECURITY = {1: "full", 2: "marginal", 3: "low", 4: "very low"}
+PHQ9_ITEMS = [f"DPQ0{i}0" for i in range(1, 10)]
+PHQ9_CUT = 10
 GFR_BINS = [-np.inf, 15, 30, 45, 60, 90, np.inf]
 GFR_LABELS = ["G5", "G4", "G3b", "G3a", "G2", "G1"]
 ACR_LABELS = ["A1", "A2", "A3"]
@@ -127,6 +135,16 @@ def fatty_liver_index(tg_mg_dl, bmi, ggt_u_l, waist_cm):
     return float(out[0]) if np.ndim(tg_mg_dl) == 0 else out
 
 
+def phq9(items):
+    """PHQ-9 total (missing unless all nine items are 0-3) and total >= 10 (known whenever the answered items settle it).
+    Codes 7 (refused) and 9 (don't know) count as missing."""
+    v = items[PHQ9_ITEMS].apply(_num)
+    v = v.where(v.isin([0, 1, 2, 3]))
+    low = v.sum(axis=1)                             # missing items at their minimum (0)
+    high = low + 3 * v.isna().sum(axis=1)           # missing items at their maximum (3)
+    return low.where(v.notna().all(axis=1)), _boolean(v.index, low >= PHQ9_CUT, high < PHQ9_CUT)
+
+
 def kdigo_gfr(egfr):
     return pd.cut(_num(pd.Series(egfr)), GFR_BINS, right=False, labels=GFR_LABELS)
 
@@ -140,8 +158,8 @@ def kdigo_acr(acr):
 
 # ---------- derived variables ----------
 def derive(df, cycle, bp_first_only=False, dbp_zero_missing=False, fli_tg="LBXSTR"):
-    """Add derived CKM variables to a frame from load_cycle(). Core KidneyX components must be present; FSQ, LUX and
-    the FLI inputs are derived only if their columns exist."""
+    """Add derived CKM variables to a frame from load_cycle(). Core KidneyX components must be present; FSQ, DPQ, LUX
+    and the FLI inputs are derived only if their columns exist."""
     d = df.copy()
     idx = d.index
     d["age"] = _num(d["RIDAGEYR"])
@@ -197,6 +215,10 @@ def derive(df, cycle, bp_first_only=False, dbp_zero_missing=False, fli_tg="LBXST
         fs = _num(d["FSDAD"])
         d["food_security"] = fs.map(FOOD_SECURITY)
         d["food_insecure"] = _boolean(idx, fs.isin([3, 4]), fs.isin([1, 2]))
+
+    # depressive symptoms
+    if _has(d, *PHQ9_ITEMS):
+        d["phq9_total"], d["depressive_symptoms"] = phq9(d)
 
     # subgroups
     d["sex"] = np.where(d["female"], "Female", "Male")

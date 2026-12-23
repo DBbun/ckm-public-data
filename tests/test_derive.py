@@ -160,7 +160,7 @@ class TestDerive(unittest.TestCase):
     # ----- added in the port -----
     def test_optional_components_absent(self):
         r = self.d()
-        for col in ("food_insecure", "cap_median", "fli"):
+        for col in ("food_insecure", "cap_median", "fli", "phq9_total"):
             self.assertNotIn(col, r.index)
 
     def test_food_security(self):
@@ -169,6 +169,24 @@ class TestDerive(unittest.TestCase):
         self.assertFalse(bool(self.d(FSDAD=2).food_insecure))
         self.assertEqual(self.d(FSDAD=1).food_security, "full")
         self.assertTrue(pd.isna(self.d(FSDAD=NAN).food_insecure))
+
+    def test_phq9(self):
+        def d(*items):
+            return self.d(**{c: v for c, v in zip(derive.PHQ9_ITEMS, items)})
+        r = d(1, 1, 1, 1, 1, 1, 1, 1, 1)
+        self.assertEqual(r.phq9_total, 9)
+        self.assertFalse(bool(r.depressive_symptoms))
+        r = d(2, 1, 1, 1, 1, 1, 1, 1, 1)
+        self.assertEqual(r.phq9_total, 10)
+        self.assertTrue(bool(r.depressive_symptoms))
+        # one item missing (or refused / don't know): no total; yes/no only if the other items settle it
+        for miss in (NAN, 7, 9):
+            r = d(0, 0, 0, 0, 0, 0, 0, 0, miss)
+            self.assertTrue(np.isnan(r.phq9_total))
+            self.assertFalse(bool(r.depressive_symptoms))                      # at most 3
+            self.assertTrue(bool(d(3, 3, 3, 1, 0, 0, 0, 0, miss).depressive_symptoms))  # already 10
+            self.assertTrue(pd.isna(d(3, 3, 2, 0, 0, 0, 0, 0, miss).depressive_symptoms))   # 8 to 11
+        self.assertTrue(pd.isna(d(*[NAN] * 9).depressive_symptoms))
 
     def test_liver_values_only_when_exam_complete(self):
         r = self.d(LUAXSTAT=1, LUXCAPM=290.0, LUXSMED=6.1, LUXSIQRM=0.2)

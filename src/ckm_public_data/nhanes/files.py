@@ -38,6 +38,7 @@ COMPONENTS = {
     "ALQ": ("Alcohol use", None),
     "HIQ": ("Health insurance", None),
     "FSQ": ("Food security (FSDAD adult category, SNAP, WIC)", None),
+    "DPQ": ("Depression screener (PHQ-9 items)", None),
     "PAQ": ("Physical activity questionnaire", None),
     "RXQ_RX": ("Prescription medications (30 days)", None),
     "DR1TOT": ("Dietary interview, day 1 total nutrients", None),
