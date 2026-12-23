@@ -164,6 +164,18 @@ class TestInteropRepresentation(unittest.TestCase):
 
 
 class TestBias(unittest.TestCase):
+    def test_one_failing_subgroup_is_not_ready(self):
+        # synthetic: risk separates outcomes in 19 groups and is noise in one, so 95% of the items pass
+        rng = np.random.default_rng(1)
+        y = np.tile(np.repeat([0.0, 1.0], 1000), 20)
+        g = np.repeat([f"g{i:02}" for i in range(20)], 2000)
+        lp = np.where(g == "g00", 0.0, 1.0) * (y * 2 - 1) + rng.normal(0, 1.4, len(y))
+        d = R.bias(y, 1 / (1 + np.exp(-lp)), pd.DataFrame({"g": g}), threshold=0.5)
+        self.assertEqual([i["item"] for i in d["items"] if i["ok"] is False], ["g=g00"])
+        self.assertEqual(d["status"], R.NOT_READY)
+        old = {**R.THRESHOLDS, "bias": {**R.THRESHOLDS["bias"], "subgroup_failure_is_strict": False}}
+        self.assertEqual(R.bias(y, 1 / (1 + np.exp(-lp)), pd.DataFrame({"g": g}), 0.5, thresholds=old)["status"], R.CAVEATS)
+
     def test_auc_matches_pairwise(self):
         rng = np.random.default_rng(3)
         y = rng.random(60) < 0.4

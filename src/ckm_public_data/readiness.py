@@ -1,6 +1,6 @@
 """AI-readiness scorecard: measures, by code, whether a table is ready for AI and analysis use.
 
-Implements the readiness framework of DBbun's SCHARE Data Integration plan (Section 1.5, Table 4): a status for each of
+Implements the readiness framework of DBbun's SCHARE Data Integration plan (Section 1.5): a status for each of
 ten dimensions (Ready, Ready with caveats, Not ready; Not assessed when the inputs a dimension needs were not given),
 broken down by subgroup where that applies, with thresholds fixed in advance (THRESHOLDS, versioned and hashed into every
 scorecard so a changed threshold is visible). There is deliberately no single overall score.
@@ -19,7 +19,8 @@ Status rule (the same for every dimension; published with the thresholds)
   assessed (for example a subgroup too small to judge).
   - Ready: every assessed item passes.
   - Ready with caveats: every failure is a documented known limit, or at least CAVEAT_SHARE of assessed items pass.
-  - Not ready: otherwise, or any failure of a strict item (a leakage test, a checksum mismatch).
+  - Not ready: otherwise, or any failure of a strict item (a leakage test, a checksum mismatch, or,
+    since thresholds 0.2.0, a subgroup in which the Bias benchmark fails: groups that pass must not outvote it).
   - Not assessed: no assessable items.
   Known limits (known_limits={item: reason}) are listed in the scorecard; they turn a failure into a caveat, never
   into a pass. One addition for Interoperability: a SCHARE Core CDE mapping marked partial passes its item, but makes a
@@ -38,7 +39,8 @@ e.g. "Diabetes (Type II) [C26747]"), whether the mapping is exact or partial (cc
 (ccde_note). tinyIds are checked against SCHARE_CCDES, the 28 elements listed under steward NIMHD (read 2026-12-21);
 NCI Thesaurus codes are checked for format only.
 
-AI disclosure: written by Claude Code (Anthropic), model claude-opus-5-5, 2026-12-20.
+AI disclosure: written by Claude Code (Anthropic), model claude-opus-5-5, 2026-12-20; strict
+subgroup rule for Bias added with claude-opus-5-6, 2026-12-23.
 """
 import datetime as _dt
 import hashlib
@@ -53,7 +55,7 @@ from scipy import stats
 from ckm_public_data import survey
 
 SCORECARD_VERSION = "0.1.0"
-THRESHOLDS_VERSION = "0.1.0 (2026-12-20)"
+THRESHOLDS_VERSION = "0.2.0 (2026-12-23)"
 READY, CAVEATS, NOT_READY, NOT_ASSESSED = "Ready", "Ready with caveats", "Not ready", "Not assessed"
 CAVEAT_SHARE = 0.90
 
@@ -62,7 +64,8 @@ THRESHOLDS = {
     "quality": {"min_pass_rate": 0.99},
     "interoperability": {"min_mapped_share": 1.0},
     "representation": {"max_share_gap": 0.02, "require_nchs_reliable": True},
-    "bias": {"min_concordance": 0.70, "calibration_slope": [0.7, 1.3], "min_n": 100, "min_events": 10},
+    "bias": {"min_concordance": 0.70, "calibration_slope": [0.7, 1.3], "min_n": 100, "min_events": 10,
+             "subgroup_failure_is_strict": True},
     "feature_usability": {"min_documented_share": 1.0, "max_single_feature_auc": 0.99},
     "metadata": {"min_required_share": 1.0},
     "provenance": {"min_complete_share": 1.0},
@@ -612,7 +615,7 @@ def bias(y, risk, groups, threshold, weights=None, known_limits=None, thresholds
     For each subgroup level: concordance and calibration slope (judged against the thresholds), and, against the rest
     of the population, differences in positive-prediction rate (statistical parity difference), true positive rate and
     true negative rate, with 95% Wald intervals on Kish effective sample sizes. Levels with too few rows or events are
-    reported but not judged. Also reports, per subgroup variable, the share of the population in levels where the
+    reported but not judged. One judged level that fails makes the dimension Not ready. Also reports, per subgroup variable, the share of the population in levels where the
     model works acceptably."""
     th = (thresholds or THRESHOLDS)["bias"]
     y = pd.Series(np.asarray(y, dtype=float))
@@ -643,7 +646,8 @@ def bias(y, risk, groups, threshold, weights=None, known_limits=None, thresholds
             detail = "too few rows or events to judge" if not judged else "; ".join(
                 x for x in [f"concordance {c:.2f}" if c < th["min_concordance"] else "",
                             f"calibration slope {sl:.2f}" if not lo_s <= sl <= hi_s else ""] if x)
-            items.append(_item(f"{g}={lvl}", ok, c, detail, calibration_slope=sl, n=n, events=ev,
+            items.append(_item(f"{g}={lvl}", ok, c, detail, strict=th.get("subgroup_failure_is_strict", False),
+                               calibration_slope=sl, n=n, events=ev,
                                parity_difference=list(spd), tpr_difference=list(tpr), tnr_difference=list(tnr)))
             if judged:
                 w_all += w[inl].sum()
