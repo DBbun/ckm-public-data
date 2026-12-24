@@ -7,7 +7,9 @@ Conventions (from KidneyX; see that repository's CLARIFICATIONS.md for the reaso
     as "no" when skipped (system missing) and as missing when answered 7 or 9.
   - Derived yes/no variables use pandas nullable booleans (three-valued logic: True or NA = True; False or NA = NA).
   - Mean blood pressure = mean of all readings except the first; the first reading alone only if nothing else exists
-    (flagged in bp_single_reading).
+    (flagged in bp_single_reading). A diastolic reading of 0 (mercury cycles) is left out of the mean, as in
+    NCHS's own average (NHANES 1999-2000 BPX documentation); if every reading is 0 the mean is missing here, where NCHS
+    gives 0. dbp_zero_missing=False keeps zeros as numbers.
 
 Kidney: CKD-EPI 2021 race-free eGFR (Inker LA et al., N Engl J Med 2021; PMID 34554658) and urine ACR, with KDIGO GFR
 categories G1-G5 and albuminuria categories A1-A3 (KDIGO 2024 CKD guideline, Kidney Int 2024; PMID 38490803).
@@ -32,7 +34,7 @@ at-risk flow table) were left in that repository; weights now come from nhanes.f
 food-security variables were added; optional components are derived only when their columns are present.
 
 AI disclosure: written by Claude Code (Anthropic), models claude-sonnet-5-5 (original) and claude-opus-5-5 (port);
-PHQ-9 added with claude-opus-5-6.
+PHQ-9, the diastolic-0 default and the floor of the bridged ACR (2026-12-24) added with claude-opus-5-6.
 """
 import operator
 from functools import reduce
@@ -95,9 +97,10 @@ def _has(d, *cols):
 
 
 # ---------- measures ----------
-def mean_bp(df, cycle, first_only=False, dbp_zero_missing=False):
+def mean_bp(df, cycle, first_only=False, dbp_zero_missing=True):
     """Mean systolic and diastolic BP over readings 2.. (reading 1 only if nothing else), plus a single-reading flag.
-    first_only=True uses the first reading alone. dbp_zero_missing=True treats a recorded diastolic of 0 as missing."""
+    first_only=True uses the first reading alone. A recorded diastolic of 0 is missing unless
+    dbp_zero_missing=False."""
     if files.BP_FILE[cycle] == "BPX":
         sy = [f"BPXSY{i}" for i in (1, 2, 3, 4)]
         di = [f"BPXDI{i}" for i in (1, 2, 3, 4)]
@@ -119,8 +122,10 @@ def mean_bp(df, cycle, first_only=False, dbp_zero_missing=False):
 
 def acr_bridged(urxuma_ug_ml, urxucr_mg_dl):
     """ACR (mg/g) after CDC's backward bridging of 2021-2023 albumin to the immunoassay scale.
-    URXUMA is ug/mL (= mg/L); URXUCR is mg/dL; ACR mg/g = 100 x albumin / creatinine."""
-    alb_old = BRIDGE_INTERCEPT + BRIDGE_SLOPE * _num(urxuma_ug_ml)
+    URXUMA is ug/mL (= mg/L); URXUCR is mg/dL; ACR mg/g = 100 x albumin / creatinine.
+    The equation has a negative intercept, so albumin below about 1.4 mg/L would come out negative: it is set to 0. A 0 means
+    "very low", not "none"; add a small constant or use a category before taking a logarithm."""
+    alb_old = np.maximum(BRIDGE_INTERCEPT + BRIDGE_SLOPE * _num(urxuma_ug_ml), 0)
     return 100.0 * alb_old / _num(urxucr_mg_dl)
 
 
@@ -157,7 +162,7 @@ def kdigo_acr(acr):
 
 
 # ---------- derived variables ----------
-def derive(df, cycle, bp_first_only=False, dbp_zero_missing=False, fli_tg="LBXSTR"):
+def derive(df, cycle, bp_first_only=False, dbp_zero_missing=True, fli_tg="LBXSTR"):
     """Add derived CKM variables to a frame from load_cycle(). Core KidneyX components must be present; FSQ, DPQ, LUX
     and the FLI inputs are derived only if their columns exist."""
     d = df.copy()

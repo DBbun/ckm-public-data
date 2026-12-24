@@ -112,11 +112,17 @@ class TestDerive(unittest.TestCase):
     def test_diastolic_zero_option(self):
         row = base_row("2015-2016", BPXDI2=0.0, BPXDI3=84.0, BPXDI4=NAN)
         default = derive.derive(frame([row]), "2015-2016").iloc[0]
-        self.assertAlmostEqual(default.dbp_mean, 42.0)
-        self.assertFalse(bool(default.hypertension))
-        alt = derive.derive(frame([row]), "2015-2016", dbp_zero_missing=True).iloc[0]
-        self.assertAlmostEqual(alt.dbp_mean, 84.0)
-        self.assertTrue(bool(alt.hypertension))
+        self.assertAlmostEqual(default.dbp_mean, 84.0)
+        self.assertTrue(bool(default.hypertension))
+        alt = derive.derive(frame([row]), "2015-2016", dbp_zero_missing=False).iloc[0]
+        self.assertAlmostEqual(alt.dbp_mean, 42.0)
+        self.assertFalse(bool(alt.hypertension))
+
+    def test_all_diastolic_readings_zero(self):
+        row = base_row("2015-2016", BPXDI1=0.0, BPXDI2=0.0, BPXDI3=0.0, BPXDI4=NAN)
+        r = derive.derive(frame([row]), "2015-2016").iloc[0]
+        self.assertTrue(pd.isna(r.dbp_mean))
+        self.assertFalse(pd.isna(r.sbp_mean))
 
     def test_hypertension_by_diastolic_threshold(self):
         self.assertTrue(bool(self.d(BPXODI2=82.0, BPXODI3=80.0).hypertension))
@@ -156,6 +162,12 @@ class TestDerive(unittest.TestCase):
         # albumin 60 ug/mL (new method) -> -1.643 + 1.189 * 60 = 69.697 mg/L; creatinine 100 mg/dL -> ACR 69.697 mg/g
         self.assertAlmostEqual(derive.acr_bridged(60.0, 100.0), 69.697, places=3)
         self.assertAlmostEqual(self.d("2021-2023", URXUMA=60.0, URXUCR=100.0).acr_bridged, 69.697, places=3)
+
+    def test_acr_bridging_never_negative(self):
+        # albumin 1.0 -> -0.454 mg/L before the floor; 2.0 -> 0.735 mg/L, ACR 0.735 mg/g
+        self.assertEqual(self.d("2021-2023", URXUMA=1.0, URXUCR=100.0).acr_bridged, 0.0)
+        self.assertAlmostEqual(self.d("2021-2023", URXUMA=2.0, URXUCR=100.0).acr_bridged, 0.735, places=3)
+        self.assertTrue(pd.isna(self.d("2021-2023", URXUMA=NAN, URXUCR=100.0).acr_bridged))
 
     # ----- added in the port -----
     def test_optional_components_absent(self):
